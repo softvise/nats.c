@@ -203,11 +203,14 @@ typedef struct __natsSSLCtx
     char            *certFileName;
     char            *keyFileName;
     natsSSLVerifyCb callback;
+    char            *sniHostname;
+    bool            enableALPN;
     bool            firstHandshake;
 
 } natsSSLCtx;
 
 #define natsSSLCtx_getExpectedHostname(ctx) ((ctx)->expectedHostname)
+#define natsSSLCtx_getSNIHostname(ctx) ((ctx)->sniHostname)
 
 typedef struct
 {

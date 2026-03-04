@@ -748,11 +748,23 @@ _makeTLSConn(natsConnection *nc)
             }
         }
     }
-    // add the host name in the SNI extension
-    if ((s == NATS_OK) && (nc->cur != NULL) && (!SSL_set_tlsext_host_name(ssl, nc->cur->url->host)))
+    // add sniHostname in the SNI extension if it was set or use the host name if not
+    if ((s == NATS_OK) && (nc->opts->sslCtx->sniHostname != NULL))
+    {
+        if (!SSL_set_tlsext_host_name(ssl, nc->opts->sslCtx->sniHostname))
+            s = nats_setError(NATS_SSL_ERROR, "unable to set SNI hostname '%s'", nc->opts->sslCtx->sniHostname);
+    }
+    else if ((s == NATS_OK) &&(nc->cur != NULL) && (!SSL_set_tlsext_host_name(ssl, nc->cur->url->host)))
     {
         s = nats_setError(NATS_SSL_ERROR, "unable to set SNI extension for hostname '%s'", nc->cur->url->host);
     }
+
+    if ((s == NATS_OK) && nc->opts->sslCtx->enableALPN)
+    {
+        if (SSL_set_alpn_protos(ssl, (unsigned char const*)"\x04nats", 5) != 0)
+            s = nats_setError(NATS_SSL_ERROR, "unable to set ALPN '%s'", "nats");
+    }
+
     // Create the mutex that will protect ssl_read/ssl_write. Do this only if
     // not already done (will not be NULL on reconnect).
     if ((s == NATS_OK) && (nc->sockCtx.sslMu == NULL))

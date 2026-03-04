@@ -262,6 +262,7 @@ natsSSLCtx_release(natsSSLCtx *ctx)
         NATS_FREE(ctx->expectedHostname);
         NATS_FREE(ctx->certFileName);
         NATS_FREE(ctx->keyFileName);
+        NATS_FREE(ctx->sniHostname);
         SSL_CTX_free(ctx->ctx);
         natsMutex_Destroy(ctx->lock);
         NATS_FREE(ctx);
@@ -866,6 +867,51 @@ natsOptions_SetSSLVerificationCallback(natsOptions *opts, natsSSLVerifyCb callba
     return s;
 }
 
+natsStatus
+natsOptions_SetSNIHostname(natsOptions* opts, const char* hostname)
+{
+    natsStatus s = NATS_OK;
+
+    // Allow hostname to be empty in order to reset...
+    LOCK_AND_CHECK_OPTIONS(opts, 0);
+
+    s = _getSSLCtx(opts);
+    if (s == NATS_OK)
+    {
+        NATS_FREE(opts->sslCtx->sniHostname);
+        opts->sslCtx->sniHostname = NULL;
+
+        if (hostname != NULL)
+        {
+            opts->sslCtx->sniHostname = NATS_STRDUP(hostname);
+            if (opts->sslCtx->sniHostname == NULL)
+            {
+                s = nats_setDefaultError(NATS_NO_MEMORY);
+            }
+        }
+    }
+
+    UNLOCK_OPTS(opts);
+
+    return s;
+}
+
+natsStatus
+natsOptions_EnableALPN(natsOptions* opts, bool enable)
+{
+    natsStatus s = NATS_OK;
+
+    LOCK_AND_CHECK_OPTIONS(opts, 0);
+
+    s = _getSSLCtx(opts);
+    if (s == NATS_OK)
+        opts->sslCtx->enableALPN = enable;
+
+    UNLOCK_OPTS(opts);
+
+    return s;
+}
+
 #else
 
 static natsStatus
@@ -938,6 +984,17 @@ natsOptions_SkipServerVerification(natsOptions *opts, bool skip)
 
 natsStatus
 natsOptions_SetSSLVerificationCallback(natsOptions *opts, natsSSLVerifyCb callback)
+{
+    return nats_setError(NATS_ILLEGAL_STATE, "%s", NO_SSL_ERR);
+}
+
+natsOptions_SetSNIHostname(natsOptions* opts, const char* hostname)
+{
+    return nats_setError(NATS_ILLEGAL_STATE, "%s", NO_SSL_ERR);
+}
+
+natsStatus
+natsOptions_EnableALPN(natsOptions* opts, bool enable)
 {
     return nats_setError(NATS_ILLEGAL_STATE, "%s", NO_SSL_ERR);
 }
